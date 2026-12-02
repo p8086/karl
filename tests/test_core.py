@@ -1254,5 +1254,71 @@ class HistoryCrashBisectTests(unittest.TestCase):
         self.assertTrue(urls[0].endswith("/releases/tags/v0.3.0"))
         self.assertIsNone(selfupdate.release_notes("0.3.0", fetch=lambda u: b"{}"))
 
+
+class GameLogTests(unittest.TestCase):
+    LINES = [
+        "Log file open, 12/01/26 21:55:22",
+        "LogPakFile: Display: Mounting pak file ../../../FSD/Content/Paks/"
+        "FSD-WindowsNoEditor_karl_mod-a_999_P.pak.",
+        "[2026.12.01-20.57.15:100][  1]LogStreaming: Error: FAsyncPackage::FindExistingImport "
+        "class mismatch A != B while reading package /Game/_ModA/Comp/BP_Thing",
+        "[2026.12.01-20.57.16:100][  2]LogOnline: Warning: OSS: task failed in 0.25 seconds",
+        "[2026.12.01-20.57.17:100][  3]LogOnline: Warning: OSS: task failed in 0.31 seconds",
+        "[2026.12.01-20.57.18:100][  4]LogStreaming: Error:   /Game/WeaponsNTools/Gun/M_Gun",
+        "[2026.12.01-20.57.19:100][  5]LogStreaming: Error:   /Game/WeaponsNTools/Altro/M_Altro",
+        "[2026.12.01-20.57.20:100][  6]LogBlueprint: caricato /Game/_ModA/Comp/BP_Thing.BP_Thing_C",
+        "[2026.12.01-20.57.21:100][  7]LogNet: Welcomed by server",
+    ]
+
+    def index(self):
+        from karl import gamelog
+        idx = gamelog.ModIndex({"weaponsntools"})
+        idx.add("Mod A", ["FSD-WindowsNoEditor_karl_mod-a_999_P.pak"],
+                ["fsd/content/_moda/comp/bp_thing.uasset", "fsd/content/_moda/comp/bp_thing.uexp",
+                 "fsd/content/weaponsntools/gun/m_gun.uasset"])
+        idx.add("Mod B", ["FSD-WindowsNoEditor_karl_mod-b_998_P.pak"],
+                ["fsd/content/_modb/x.uasset"])
+        return idx
+
+    def test_filters_and_owner(self):
+        from karl import gamelog
+        idx = self.index()
+        issues = gamelog.entries(self.LINES, idx, "issues")
+        self.assertEqual([(e["level"], e["mod"], e["count"]) for e in issues],
+                         [("error", "Mod A", 1), ("warn", "", 2), ("error", "Mod A", 1),
+                          ("error", "", 1)])
+        self.assertTrue(issues[0]["text"].startswith("LogStreaming: Error:"))
+        self.assertRegex(issues[0]["time"], r"^\d\d:\d\d:\d\d$")
+        mods = gamelog.entries(self.LINES, idx, "mods")
+        self.assertEqual(len(mods), 3)
+        self.assertTrue(all(e["mod"] == "Mod A" for e in mods))
+        everything = gamelog.entries(self.LINES, idx, "all")
+        self.assertEqual(len(everything), len(self.LINES))
+        self.assertEqual(everything[1]["mod"], "Mod A")
+        self.assertEqual(everything[0]["text"], "Log file open, 12/01/26 21:55:22")
+        found = gamelog.entries(self.LINES, idx, "all", search="welcomed")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(len(gamelog.entries(self.LINES, idx, "issues", search="mod a")), 2)
+        self.assertEqual(len(gamelog.entries(self.LINES, None, "mods")), 0)
+
+    def test_log_files(self):
+        from karl import gamelog
+        paks = Path(tempfile.mkdtemp()) / "FSD" / "Content" / "Paks"
+        paks.mkdir(parents=True)
+        self.assertEqual(gamelog.log_files(paks), [])
+        self.assertEqual(gamelog.game_roots(paks), frozenset())
+        logs = paks.parent.parent / "Saved" / "Logs"
+        logs.mkdir(parents=True)
+        for n, name in enumerate(["FSD-backup-2026.11.30-12.13.31.log",
+                                  "FSD-backup-2026.12.01-15.36.01.log", "FSD.log", "Modio.log"]):
+            (logs / name).write_text("LogNet: riga\r\n", encoding="utf-8")
+            os.utime(logs / name, (1000 + n, 1000 + n))
+        self.assertEqual([p.name for p in gamelog.log_files(paks)],
+                         ["FSD.log", "FSD-backup-2026.12.01-15.36.01.log",
+                          "FSD-backup-2026.11.30-12.13.31.log"])
+        self.assertEqual(gamelog.read_lines(logs / "FSD.log"), ["LogNet: riga"])
+        self.assertEqual(gamelog.read_lines(logs / "manca.log"), [])
+        self.assertEqual(gamelog.stamp(logs / "manca.log"), ())
+
 if __name__ == "__main__":
     unittest.main()

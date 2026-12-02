@@ -27,9 +27,11 @@ from ..theme import (ACCENT, ACCENT_HOVER, BG, BORDER, BUTTON, BUTTON_HOVER, CHI
 from ..ui import px
 from ..widgets import flat_button
 from .common import ASSETS, ErrorText, GITHUB_PAGE, open_path, remember_me
+from .console import Console
 from .dialogs import DiagnosticsDialog, LoginDialog, WhatsNewDialog
 from .mine import MineTab
 from .settings import SettingsDialog
+from .statusbar import StatusBar
 from .troubleshoot import CrashDialog
 
 
@@ -198,7 +200,7 @@ class App(tk.Tk):
 
         def fail(msg):
             finish()
-            self.set_status(tr("status.error"))
+            self.status.set(tr("status.error"))
             self.show_error(msg)
 
         self.submit(fn, finish, fail)
@@ -336,8 +338,8 @@ class App(tk.Tk):
         self.account_box.pack(side="right", padx=(0, 10))
         tk.Frame(root, bg=BORDER, height=1).pack(fill="x")
 
+        self.console = Console(root, self)
         self.notebook = ttk.Notebook(root)
-        self.notebook.pack(fill="both", expand=True)
         self.browse = BrowseTab(self.notebook, self)
         self.mine = MineTab(self.notebook, self)
         self.notebook.add(self.browse, text=tr("tab.browse"))
@@ -351,23 +353,41 @@ class App(tk.Tk):
                                    command=lambda: self.mine.play(), padding=(18, 4))
         self.play_btn.pack(side="left")
 
-        bottom = tk.Frame(root, bg=BG, padx=16, pady=6)
-        bottom.pack(fill="x")
-        self.progress = ttk.Progressbar(bottom, mode="determinate", length=160)
-        self.progress.pack(side="right")
-        self.update_lbl = tk.Label(bottom, text="⟳", bg=BG, fg=MUTED, font=(FONT, 11),
-                                   cursor="hand2")
+        self.status = tk.StringVar(value=tr("status.ready"))
+        self.statusbar = self.bottom = bar = StatusBar(root, self)
+        bar.pack(side="bottom", fill="x")
+        self.progress = bar.progress
+        self.update_lbl = bar.update
         self.update_lbl.bind("<Button-1>", lambda _e: self.karl_update_clicked())
         self.update_lbl.bind("<Enter>", lambda _e: self._update_hover(True))
         self.update_lbl.bind("<Leave>", lambda _e: self._update_hover(False))
-        self.github_lbl = tk.Label(bottom, text="GitHub ↗", bg=BG, fg=MUTED, font=(FONT, 9),
-                                   cursor="hand2")
-        self.github_lbl.pack(side="right", padx=(0, 14))
+        self.github_lbl = bar.github
         self.github_lbl.bind("<Button-1>", lambda _e: webbrowser.open(GITHUB_PAGE))
-        self.github_lbl.bind("<Enter>", lambda _e: self.github_lbl.configure(fg=FG))
-        self.github_lbl.bind("<Leave>", lambda _e: self.github_lbl.configure(fg=MUTED))
-        self.status = tk.StringVar(value=tr("status.ready"))
-        tk.Label(bottom, textvariable=self.status, bg=BG, fg=MUTED, font=(FONT, 9)).pack(side="left")
+        self.console_lbl = bar.console
+        self.console_lbl.bind("<Button-1>", lambda _e: self.toggle_console())
+        bar.console_icon.bind("<Button-1>", lambda _e: self.toggle_console())
+        self.show_console(bool(self.config_.view.get("console", True)))
+        self.notebook.pack(fill="both", expand=True)
+        self.refresh_statusbar()
+
+    def refresh_statusbar(self):
+        bar, mods = self.statusbar, self.lib.folder_mods()
+        bar.set("mods", tr("bar.mods", on=sum(1 for e in mods if e.enabled), total=len(mods)))
+
+    def show_console(self, shown: bool):
+        self.console.visible = shown
+        if shown:
+            self.console.pack(side="bottom", fill="x", after=self.bottom)
+            self.console.show()
+        else:
+            self.console.pack_forget()
+        self.console_lbl.configure(text=("▾ " if shown else "▴ ") + tr("console.tab_log"))
+
+    def toggle_console(self):
+        shown = not self.console.visible
+        self.config_.view = dict(self.config_.view, console=shown)
+        self.config_.save()
+        self.show_console(shown)
 
     def client(self, token: Optional[str] = None) -> ModioClient:
         return ModioClient(token or self.config_.token)
@@ -650,14 +670,17 @@ class App(tk.Tk):
                     lambda notes: WhatsNewDialog(self, [], karl_notes=notes) if notes else None,
                     lambda err: None)
 
-    def set_status(self, msg: str):
+    def set_status(self, msg: str, level: str = ""):
         self.status.set(msg)
+        self.console.add(msg, level)
 
     def show_error(self, msg: str):
+        self.console.add(msg, "error")
         messagebox.showerror(APP_TITLE, msg)
 
     def refresh_mine(self):
         self.mine.refresh()
+        self.refresh_statusbar()
 
     def auto_check_updates(self):
         if not self.config_.auto_check_updates or self.busy or not self.lib.mods:
@@ -682,10 +705,7 @@ class App(tk.Tk):
                     lambda err: None)
 
     def apply_update_icon(self):
-        if self.config_.check_karl_updates:
-            self.update_lbl.pack(side="right", padx=(0, 14), before=self.github_lbl)
-        else:
-            self.update_lbl.pack_forget()
+        self.statusbar.show_update(bool(self.config_.check_karl_updates))
 
     def karl_update_ready(self) -> bool:
         return bool(self.karl_release) and selfupdate.is_newer(self.karl_release["version"])
@@ -693,6 +713,7 @@ class App(tk.Tk):
     def _set_karl_release(self, release: Optional[dict]):
         self.karl_release = release
         ready = self.karl_update_ready()
+        self.statusbar.set_version("old" if ready else "latest" if release else "unknown")
         self.update_lbl.configure(text="⟳ !" if ready else "⟳", fg=ACCENT if ready else MUTED,
                                   font=(FONT, 11, "bold") if ready else (FONT, 11))
 
@@ -702,11 +723,11 @@ class App(tk.Tk):
             self.update_lbl.configure(fg=FG if inside else MUTED)
         if inside:
             self._status_before_hover = self.status.get()
-            self.set_status(tr("karl_update.ready_hint", version=self.karl_release["version"],
+            self.status.set(tr("karl_update.ready_hint", version=self.karl_release["version"],
                                current=VERSION) if ready
                             else tr("karl_update.hint", current=VERSION))
         elif getattr(self, "_status_before_hover", None) is not None:
-            self.set_status(self._status_before_hover)
+            self.status.set(self._status_before_hover)
             self._status_before_hover = None
 
     def karl_update_clicked(self, fetch=None):

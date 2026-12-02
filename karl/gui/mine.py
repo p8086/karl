@@ -14,6 +14,7 @@ from ..modio import extract_mod_urls
 from ..theme import ACCENT, BG, BORDER, DANGER, FG, FONT, MUTED, ON_ACCENT, PANEL
 from ..ui import px
 from ..widgets import check_button
+from . import icons
 from .common import ASSETS, format_when
 from .dialogs import TagsDialog, VersionDialog, WhatsNewDialog
 from .timemachine import TimeMachineDialog
@@ -76,6 +77,10 @@ class MineTab(tk.Frame):
                                    justify="left", text=self._hint())
         self.links_info.pack(fill="x", pady=(4, 0))
 
+    def _icon(self, name: str) -> dict:
+        img = icons.image(name, self)
+        return {"image": img, "compound": "left"} if img is not None else {}
+
     def _build_bar(self) -> None:
         bar = tk.Frame(self, bg=BG, padx=16)
         bar.pack(fill="x", pady=(8, 0))
@@ -89,18 +94,23 @@ class MineTab(tk.Frame):
                                          state="readonly", values=list(self.lib.folders))
         self.folder_combo.pack(side="left")
         self.folder_combo.bind("<<ComboboxSelected>>", lambda _e: self.choose_folder(self.folder_var.get()))
-        for key, cmd in (("folder.new", self.new_folder), ("folder.duplicate", self.duplicate_folder),
-                         ("folder.rename", self.rename_folder), ("folder.delete", self.delete_folder),
-                         ("share.export", self.export_folder), ("share.import", self.import_folder),
-                         ("list.export", self.export_list)):
-            ttk.Button(folder_box, text=tr(key), command=cmd).pack(side="left", padx=(4, 0))
-        self.check_btn = ttk.Button(bar, text=tr("mine.check"), command=self.check_updates)
+        for key, icon, cmd in (("folder.new", "new", self.new_folder),
+                               ("folder.duplicate", "copy", self.duplicate_folder),
+                               ("folder.rename", "rename", self.rename_folder),
+                               ("folder.delete", "remove", self.delete_folder),
+                               ("share.export", "export", self.export_folder),
+                               ("share.import", "import", self.import_folder),
+                               ("list.export", "list", self.export_list)):
+            ttk.Button(folder_box, text=tr(key), command=cmd, **self._icon(icon)).pack(
+                side="left", padx=(4, 0))
+        self.check_btn = ttk.Button(bar, text=tr("mine.check"), command=self.check_updates,
+                                    **self._icon("refresh"))
         self.check_btn.pack(side="left")
         self.apply_btn = ttk.Button(bar, text=tr("mine.apply"), style="Accent.TButton",
-                                    command=self.apply_changes)
+                                    command=self.apply_changes, **self._icon("save"))
         self.apply_btn.pack(side="left", padx=(8, 0))
-        ttk.Button(bar, text=tr("tm.button"), command=self.open_time_machine).pack(
-            side="left", padx=(8, 0))
+        ttk.Button(bar, text=tr("tm.button"), command=self.open_time_machine,
+                   **self._icon("clock")).pack(side="left", padx=(8, 0))
         self.unsaved_lbl = tk.Label(bar, bg=BG, fg=ACCENT, font=(FONT, 9), text="")
         self.unsaved_lbl.pack(side="left", padx=(12, 0))
 
@@ -196,14 +206,8 @@ class MineTab(tk.Frame):
         cfg = self.app.config_
         side = tk.Frame(mid, bg=BG, padx=10)
         side.pack(side="left", fill="y")
-        for key, cmd in (("mine.remove", self.remove),
-                         ("mine.open", self.open_page),
-                         ("rollback.button", self.rollback),
-                         ("mine.note", self.edit_note),
-                         ("tags.button", self.edit_tags)):
-            ttk.Button(side, text=tr(key), command=cmd, width=20).pack(fill="x", pady=3)
         tk.Label(side, text=tr("dev.title"), bg=BG, fg=ACCENT, font=(FONT, 9, "bold"),
-                 anchor="w").pack(fill="x", pady=(16, 2))
+                 anchor="w").pack(fill="x", pady=(3, 2))
         self.dev_var = tk.BooleanVar(value=cfg.dev_mode)
         self.dev_restart_var = tk.BooleanVar(value=cfg.dev_restart)
         for var, key in ((self.dev_var, "dev.mode"), (self.dev_restart_var, "dev.restart")):
@@ -481,6 +485,8 @@ class MineTab(tk.Frame):
         self._drag, self._drag_moved = None, False
         if drag and moved:
             self.apply_order([int(i) for i in self.tree.get_children()])
+        elif drag and self.selected_ids() == [int(drag)]:
+            self.app.console.show_versions(int(drag), switch=True)
 
     def _move_selected(self, delta: int):
         sel = self.selected_ids()
@@ -529,26 +535,28 @@ class MineTab(tk.Frame):
         one = len(ids) == 1
         menu = tk.Menu(self, tearoff=0, bg=PANEL, fg=FG, activebackground=ACCENT,
                        activeforeground=ON_ACCENT)
-        items = [("mine.ctx_toggle", self.toggle, True),
-                 ("mine.ctx_favorite", self.toggle_favorite, True),
-                 ("mine.ctx_position", self.ask_position, one),
+        items = [("mine.ctx_toggle", "toggle", self.toggle, True),
+                 ("mine.ctx_favorite", "favorite", self.toggle_favorite, True),
+                 ("mine.ctx_position", "position", self.ask_position, one),
                  None,
-                 ("mine.ctx_details", self.open_details, one),
-                 ("mine.open", self.open_page, True),
-                 ("rollback.button", self.rollback, True),
-                 ("versions.button", self.choose_version,
+                 ("mine.ctx_details", "details", self.open_details, one),
+                 ("mine.open", "web", self.open_page, True),
+                 ("rollback.button", "rollback", self.rollback, True),
+                 ("versions.button", "versions", self.choose_version,
                   one and ids[0] in self.lib.mods and self.lib.mods[ids[0]].source != SOURCE_FILE),
-                 ("mine.note", self.edit_note, True),
-                 ("tags.button", self.edit_tags, True),
+                 ("mine.note", "note", self.edit_note, True),
+                 ("tags.button", "tags", self.edit_tags, True),
                  None,
-                 ("mine.remove", self.remove, True)]
+                 ("mine.remove", "remove", self.remove, True)]
         for item in items:
             if item is None:
                 menu.add_separator()
             else:
-                key, cmd, ok = item
+                key, icon, cmd, ok = item
+                img = icons.image(icon, self)
+                extra = {"image": img, "compound": "left"} if img is not None else {}
                 menu.add_command(label=tr(key), command=cmd,
-                                 state="normal" if ok else "disabled")
+                                 state="normal" if ok else "disabled", **extra)
         self._menu = menu
         menu.tk_popup(e.x_root, e.y_root)
         return "break"
@@ -768,6 +776,7 @@ class MineTab(tk.Frame):
 
     def show_note(self, _event=None):
         ids = self.selected_ids()
+        self.app.console.show_versions(ids[0] if len(ids) == 1 else None)
         if len(ids) != 1 or ids[0] not in self.lib.mods:
             return
         missing = self.lib.missing_dependencies(self.wanted).get(ids[0])

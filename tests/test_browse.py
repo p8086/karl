@@ -1285,6 +1285,8 @@ class FeatureTests(GuiBase):
         self.assertEqual(mine._on_right_click(ev), "break")
         self.assertEqual(mine.selected_ids(), [32])
         labels = [it["label"] for it in mine._menu.items if it]
+        self.assertTrue(all(it["image"].puts and it["compound"] == "left"
+                            for it in mine._menu.items if it))
         self.assertIn(gui.app.tr("mine.ctx_position"), labels)
         self.assertIn(gui.app.tr("tags.button"), labels)
         fav = next(it for it in mine._menu.items
@@ -2149,6 +2151,146 @@ class CrashBisectNewsGuiTests(GuiBase):
         app.check_karl_notes(fetch=lambda u: b'{"body": "x"}')
         pump(app)
         self.assertEqual(len(shown), 1)
+
+
+class ConsoleGuiTests(GuiBase):
+    def test_console(self):
+        FakeModio.subs = set()
+        Config(token=FakeModio.valid_token, username="giuseppe8086", ignore_modio_subs=True).save()
+        app = gui.App()
+        pump(app, 80)
+        con = app.console
+        self.assertTrue(con.visible)
+        self.assertTrue(con.packed)
+        self.assertEqual(con.lines[0][1], f"Karl {gui.app.VERSION}")
+        app.set_status("prova registro")
+        app.set_status("prova registro")
+        app.show_error("qualcosa non va")
+        self.assertEqual([r[1:] for r in con.lines[-2:]],
+                         [("prova registro", ""), ("qualcosa non va", "error")])
+        self.assertIn("prova registro", con.text.buf)
+        con.copy()
+        self.assertIn("qualcosa non va", fake_tk.Widget.clipboard)
+        con.clear()
+        self.assertEqual(con.lines, [])
+        self.assertEqual(con.text.buf, "")
+
+        con.select("game")
+        pump(app, 40)
+        self.assertEqual(con.current, "game")
+        self.assertIn(gui.app.tr("gamelog.empty"), con.text.buf)
+        logs = self.paks.parent.parent / "Saved" / "Logs"
+        logs.mkdir(parents=True)
+        (logs / "FSD.log").write_text(
+            "LogInit: avvio\r\n"
+            "[2026.12.01-20.57.15:100][  1]LogStreaming: Error: class mismatch A != B\r\n"
+            "[2026.12.01-20.57.16:100][  2]LogNet: Welcomed by server\r\n", encoding="utf-8")
+        con.reload_game()
+        pump(app, 40)
+        self.assertIn("class mismatch", con.text.buf)
+        self.assertNotIn("Welcomed", con.text.buf)
+        self.assertEqual(con.session.get(), gui.app.tr("gamelog.current"))
+        self.assertEqual(con.game_path, logs / "FSD.log")
+        con.filter.set(gui.app.tr("gamelog.filter_all"))
+        con._filter_changed()
+        pump(app, 40)
+        self.assertIn("Welcomed", con.text.buf)
+        self.assertEqual(Config.load().view.get("gamelog_filter"), "all")
+        app.set_status("non visibile nel log del gioco")
+        self.assertNotIn("non visibile", con.text.buf)
+        con.select("log")
+        self.assertIn("non visibile", con.text.buf)
+        self.assertEqual(Config.load().view.get("console_tab"), "log")
+
+        app.toggle_console()
+        self.assertFalse(con.visible)
+        self.assertFalse(con.packed)
+        self.assertFalse(Config.load().view.get("console"))
+        app.toggle_console()
+        self.assertTrue(con.packed)
+
+
+class StatusBarGuiTests(GuiBase):
+    def test_segments(self):
+        FakeModio.subs = set()
+        Config(token=FakeModio.valid_token, username="giuseppe8086", ignore_modio_subs=True).save()
+        app = gui.App()
+        pump(app, 80)
+        text = lambda kind: app.statusbar.items[kind][1].kw.get("text")
+        tr = gui.app.tr
+        self.assertEqual(text("mods"), tr("bar.mods", on=0, total=0))
+        self.assertEqual(sorted(app.statusbar.items), ["mods"])
+        self.assertEqual(app.statusbar.version_state, "unknown")
+        self.assertTrue(app.statusbar.update_dot.packed)
+        app._set_karl_release({"version": "99.0", "url": "https://x", "notes": ""})
+        self.assertEqual(app.statusbar.version_state, "old")
+        app._set_karl_release({"version": gui.app.VERSION, "url": "https://x", "notes": ""})
+        self.assertEqual(app.statusbar.version_state, "latest")
+        app.lib.add("https://mod.io/g/drg/m/mod-30")
+        app.lib.add("https://mod.io/g/drg/m/mod-31")
+        app.lib.mods[31].latest_version = "2.0"
+        app.refresh_mine()
+        pump(app, 40)
+        self.assertEqual(text("mods"), tr("bar.mods", on=2, total=2))
+        self.assertIs(app.progress, app.statusbar.progress)
+
+
+class VersionsPanelGuiTests(GuiBase):
+    def test_versions_tab(self):
+        FakeModio.subs = set()
+        Config(token=FakeModio.valid_token, username="giuseppe8086", ignore_modio_subs=True).save()
+        app = gui.App()
+        pump(app, 80)
+        con, mine, lib = app.console, app.mine, app.lib
+        tr = gui.app.tr
+        lib.add("https://mod.io/g/drg/m/mod-30")
+        mine.refresh()
+        self.assertEqual(con.current, "log")
+        self.assertTrue(con.box.packed)
+        con.select("versions")
+        self.assertEqual(con.ver_msg.kw["text"], tr("console.versions_hint"))
+        self.assertTrue(con.ver_box.packed)
+        self.assertFalse(con.box.packed)
+        con.select("log")
+
+        asked, chosen = [], []
+        lib.available_versions = lambda mid: asked.append(mid) or [
+            {"file_id": 951, "version": "2.0", "date": 1700000000, "size": 1024, "current": False},
+            {"file_id": lib.mods[30].file_id, "version": "1.0", "date": 1690000000, "size": 1024,
+             "current": True}]
+        lib.install_version = lambda mid, fid, **k: chosen.append((mid, fid))
+        mine.tree.selection_set(["30"])
+        mine._drag, mine._drag_moved = "30", False
+        mine._on_drop(None)
+        self.assertEqual(con.current, "versions")
+        self.assertEqual(con.ver_name.kw["text"], lib.mods[30].name)
+        self.assertEqual(con.ver_msg.kw["text"], tr("versions.loading"))
+        pump(app, 40)
+        rows = con.ver_tree.get_children()
+        self.assertEqual(rows, ["951", str(lib.mods[30].file_id)])
+        self.assertEqual(con.ver_tree._rows["951"][0], "2.0")
+        self.assertEqual(con.ver_tree._rows[rows[1]][3], tr("versions.current"))
+        self.assertEqual(con.ver_tree.selection(), (rows[1],))
+        self.assertFalse(con.ver_msg.packed)
+        con.show_versions(30, switch=True)
+        self.assertEqual(asked, [30])
+        con.install_version()
+        self.assertEqual(chosen, [])
+        con.ver_tree.selection_set(["951"])
+        con.install_version()
+        for _ in range(50):
+            pump(app, 20)
+            if chosen and not app.busy:
+                break
+            time.sleep(0.05)
+        self.assertEqual(chosen, [(30, 951)])
+
+        con.show_versions(None, switch=True)
+        self.assertEqual(con.ver_msg.kw["text"], tr("console.versions_hint"))
+        self.assertEqual(con.ver_tree.get_children(), [])
+        con.select("log")
+        con.show_versions(30)
+        self.assertEqual(con.current, "log")
 
 if __name__ == "__main__":
     unittest.main()

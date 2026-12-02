@@ -55,6 +55,7 @@ class Widget:
         "itemconfigure", "yview_moveto", "yview_scroll", "unbind_all",
         "update_idletasks", "columnconfigure", "rowconfigure", "select", "index", "tab",
         "deiconify", "focus_force", "attributes", "withdraw", "bind_class", "see",
+        "create_oval", "create_rectangle", "create_line",
     }
 
     def __getattr__(self, name):
@@ -209,6 +210,10 @@ class Tk(Widget):
 class PhotoImage:
     def __init__(self, *a, **k):
         self.kw = k
+        self.puts = []
+
+    def put(self, data, to=None):
+        self.puts.append((data, to))
 
 
 class Menu(Widget):
