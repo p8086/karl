@@ -470,5 +470,10 @@
   "gamelog.nothing": "이 필터로 표시할 내용이 없습니다.",
   "bar.mods": "모드: {on}/{total}",
   "console.tab_versions": "버전",
-  "console.versions_hint": "목록에서 모드를 클릭하면 버전을 볼 수 있습니다."
+  "console.versions_hint": "목록에서 모드를 클릭하면 버전을 볼 수 있습니다.",
+  "settings.theme": "테마",
+  "settings.theme_dark": "어둡게",
+  "settings.theme_light": "밝게",
+  "theme.restart": "새 테마는 Karl을 다시 시작하면 적용됩니다. 지금 다시 시작할까요?",
+  "integ.stale_running": "DRG가 업데이트되었지만 이전 모드 통합으로 실행 중입니다. 일부 게임 콘텐츠가 보이지 않을 수 있습니다. 게임을 닫으면 Karl이 자동으로 다시 만듭니다."
 }

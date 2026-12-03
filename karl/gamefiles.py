@@ -272,6 +272,13 @@ class GameFilesMixin:
         log(tr("loader.old_retired", path=dest.parent))
         return dest
 
+    def game_stamp(self) -> Optional[list]:
+        try:
+            pak = merge.game_pak(self.paks_dir())
+            return merge._stat(pak) if pak else None
+        except (ModioError, OSError):
+            return None
+
     def integration_outdated(self) -> bool:
         if not self.config.paks_dir:
             return False

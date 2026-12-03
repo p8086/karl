@@ -1,4 +1,4 @@
 APP_NAME = "karl"
 APP_TITLE = "Karl"
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 GITHUB_REPO = "p8086/karl"

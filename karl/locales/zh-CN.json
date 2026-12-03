@@ -470,5 +470,10 @@
   "gamelog.nothing": "此筛选条件下没有可显示的内容。",
   "bar.mods": "模组：{on}/{total}",
   "console.tab_versions": "版本",
-  "console.versions_hint": "点击列表中的模组即可查看其版本。"
+  "console.versions_hint": "点击列表中的模组即可查看其版本。",
+  "settings.theme": "主题",
+  "settings.theme_dark": "深色",
+  "settings.theme_light": "浅色",
+  "theme.restart": "新主题将在重启 Karl 后生效。现在重启吗？",
+  "integ.stale_running": "DRG 已更新，但仍在使用旧的模组整合运行：部分游戏内容可能缺失。关闭游戏后，Karl 会自动重新构建。"
 }

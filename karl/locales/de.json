@@ -470,5 +470,10 @@
   "gamelog.nothing": "Mit diesem Filter gibt es nichts anzuzeigen.",
   "bar.mods": "Mods: {on}/{total}",
   "console.tab_versions": "Versionen",
-  "console.versions_hint": "Klicke in der Liste auf eine Mod, um ihre Versionen zu sehen."
+  "console.versions_hint": "Klicke in der Liste auf eine Mod, um ihre Versionen zu sehen.",
+  "settings.theme": "Design",
+  "settings.theme_dark": "Dunkel",
+  "settings.theme_light": "Hell",
+  "theme.restart": "Das neue Design wird beim Neustart von Karl angewendet. Jetzt neu starten?",
+  "integ.stale_running": "DRG wurde aktualisiert, läuft aber mit der alten Mod-Integration: Es können Spielinhalte fehlen. Schließe das Spiel, dann baut Karl sie von selbst neu."
 }

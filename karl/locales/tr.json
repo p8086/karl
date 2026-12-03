@@ -470,5 +470,10 @@
   "gamelog.nothing": "Bu filtreyle gösterilecek satır yok.",
   "bar.mods": "Modlar: {on}/{total}",
   "console.tab_versions": "Sürümler",
-  "console.versions_hint": "Sürümlerini görmek için listeden bir moda tıklayın."
+  "console.versions_hint": "Sürümlerini görmek için listeden bir moda tıklayın.",
+  "settings.theme": "Tema",
+  "settings.theme_dark": "Koyu",
+  "settings.theme_light": "Açık",
+  "theme.restart": "Yeni tema Karl yeniden başlatıldığında uygulanır. Şimdi yeniden başlatılsın mı?",
+  "integ.stale_running": "DRG güncellendi ama eski mod entegrasyonuyla çalışıyor: bazı oyun içerikleri eksik olabilir. Oyunu kapatın, Karl onu kendiliğinden yeniden oluşturur."
 }

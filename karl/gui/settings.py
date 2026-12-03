@@ -9,7 +9,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
 
-from .. import APP_TITLE, i18n, tray as karl_tray, ui
+from .. import APP_TITLE, i18n, theme, tray as karl_tray, ui
 from ..browse import Choice, ScrollFrame
 from ..config import Config, find_paks_dir, new_install
 from ..i18n import human_date, tr
@@ -127,9 +127,14 @@ class SettingsDialog(tk.Toplevel):
         ttk.Combobox(misc, textvariable=self.scale_var, state="readonly", width=10,
                      values=[ui.label(s) for s in ui.SCALES]).grid(row=1, column=1, sticky="w",
                                                                    padx=(24, 0))
+        ttk.Label(misc, text=tr("settings.theme")).grid(row=0, column=2, sticky="w",
+                                                        padx=(24, 0))
+        self.theme = Choice(list(theme.MODES), "settings.theme_", cfg.theme)
+        ttk.Combobox(misc, textvariable=self.theme.var, state="readonly", width=12,
+                     values=self.theme.labels()).grid(row=1, column=2, sticky="w", padx=(24, 0))
         self.compact_list = tk.BooleanVar(value=cfg.compact_list)
         check_button(misc, tr("settings.compact_list"), self.compact_list).grid(
-            row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
+            row=2, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
     def _build_maintenance(self, f: ttk.Frame, cfg: Config) -> None:
         tk.Label(f, text=tr("settings.maintenance"), bg=BG, fg=ACCENT,
@@ -390,6 +395,8 @@ class SettingsDialog(tk.Toplevel):
         cfg.close_to_tray = bool(self.close_to_tray.get()) and cfg.tray_icon
         cfg.show_whats_new = bool(self.whats_new.get())
         cfg.compact_list = bool(self.compact_list.get())
+        old_theme = cfg.theme
+        cfg.theme = self.theme.key
         new_lang = self.language.key
         lang_changed = new_lang != (cfg.language or i18n.AUTO)
         cfg.save()
@@ -412,5 +419,11 @@ class SettingsDialog(tk.Toplevel):
         elif len(cfg.installs) > 1 or self.removed_installs:
             app.install_lbl.configure(text=("·  " + app.install_name())
                                       if len(cfg.installs) > 1 else "")
-        if cfg.ui_scale != old_scale and messagebox.askyesno(APP_TITLE, tr("scale.restart")):
+        if cfg.theme != old_theme:
+            ask = tr("theme.restart")
+        elif cfg.ui_scale != old_scale:
+            ask = tr("scale.restart")
+        else:
+            return
+        if messagebox.askyesno(APP_TITLE, ask):
             app.restart()

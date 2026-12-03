@@ -470,5 +470,10 @@
   "gamelog.nothing": "Rien à afficher avec ce filtre.",
   "bar.mods": "Mods : {on}/{total}",
   "console.tab_versions": "Versions",
-  "console.versions_hint": "Cliquez sur un mod de la liste pour voir ses versions."
+  "console.versions_hint": "Cliquez sur un mod de la liste pour voir ses versions.",
+  "settings.theme": "Thème",
+  "settings.theme_dark": "Sombre",
+  "settings.theme_light": "Clair",
+  "theme.restart": "Le nouveau thème s'applique au redémarrage de Karl. Redémarrer maintenant ?",
+  "integ.stale_running": "DRG a été mis à jour mais tourne avec l'ancienne intégration des mods : du contenu du jeu peut manquer. Fermez le jeu et Karl la reconstruira tout seul."
 }

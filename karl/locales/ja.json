@@ -470,5 +470,10 @@
   "gamelog.nothing": "このフィルターで表示する行はありません。",
   "bar.mods": "Mod: {on}/{total}",
   "console.tab_versions": "バージョン",
-  "console.versions_hint": "リストのModをクリックするとバージョンが表示されます。"
+  "console.versions_hint": "リストのModをクリックするとバージョンが表示されます。",
+  "settings.theme": "テーマ",
+  "settings.theme_dark": "ダーク",
+  "settings.theme_light": "ライト",
+  "theme.restart": "新しいテーマはKarlの再起動時に適用されます。今すぐ再起動しますか？",
+  "integ.stale_running": "DRGは更新されましたが、古いMod統合のまま実行されています。ゲーム内容の一部が表示されない場合があります。ゲームを終了すると、Karlが自動で再構築します。"
 }

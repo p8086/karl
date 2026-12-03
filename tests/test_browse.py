@@ -466,6 +466,46 @@ class IntegrationAskTests(GuiBase):
         app.install_integration_now()
         pump(app, 80)
         self.assertEqual(installs, [1, 1])
+
+        installs.clear()
+        stamp = ["FSD-WindowsNoEditor.pak", 10, 100]
+        running = [False]
+        notes = []
+        app.lib.game_stamp = lambda: list(stamp)
+        app.lib.integration_outdated = lambda: True
+        app.tray.notify = lambda title, text: notes.append(text)
+        saved_running = game.is_running
+        self.addCleanup(setattr, game, "is_running", saved_running)
+        game.is_running = lambda: running[0]
+        app._watch_seen = app._watch_tried = app._watch_warned = None
+        app.watch_integration()
+        pump(app, 80)
+        self.assertEqual(installs, [])
+        app.watch_integration()
+        pump(app, 80)
+        self.assertEqual(installs, [1])
+        app.watch_integration()
+        pump(app, 80)
+        self.assertEqual(installs, [1])
+        stamp[2] = 200
+        running[0] = True
+        app.watch_integration()
+        pump(app, 80)
+        app.watch_integration()
+        pump(app, 80)
+        app.watch_integration()
+        pump(app, 80)
+        self.assertEqual(installs, [1])
+        self.assertEqual(notes, [gui.app.tr("integ.stale_running")])
+        self.assertEqual(app.console.lines[-1][1:], (gui.app.tr("integ.stale_running"), "error"))
+        running[0] = False
+        app.watch_integration()
+        pump(app, 80)
+        self.assertEqual(installs, [1, 1])
+        app.lib.integration_outdated = lambda: False
+        app.watch_integration()
+        pump(app, 80)
+        self.assertEqual(installs, [1, 1])
         app.pool.shutdown(wait=True)
 
 class FolderTests(GuiBase):
@@ -1938,6 +1978,21 @@ class InstallsScaleGuiTests(GuiBase):
         app2 = gui.App()
         self.addCleanup(app2.pool.shutdown, wait=True)
         self.assertEqual(gui.app.ui.SCALE, 1.0)
+        tr = gui.app.tr
+        dlg = gui.settings.SettingsDialog(app2)
+        restarted2 = []
+        app2.restart = lambda: restarted2.append(True)
+        self.assertEqual(dlg.theme.var.get(), tr("settings.theme_dark"))
+        dlg.save()
+        self.assertEqual(restarted2, [])
+        dlg = gui.settings.SettingsDialog(app2)
+        dlg.theme.var.set(tr("settings.theme_light"))
+        dlg.save()
+        self.assertEqual(Config.load().theme, "light")
+        self.assertEqual(restarted2, [True])
+        from karl import theme
+        self.assertEqual(theme.saved_mode(), "light")
+        self.assertEqual(theme.MODE, "dark")
         self.assertEqual(browse.CARD_W, 290)
 
 class PaksValidationTests(GuiBase):

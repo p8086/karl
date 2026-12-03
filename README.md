@@ -64,6 +64,7 @@ If Karl finds files of another mod loader (`x3daudio1_7.dll`, `dwmapi.dll`, `mod
 ## Troubleshooting
 
 - **Something doesn't work:** **Settings → Diagnostics…** checks the game folder, the mods, conflicts, the integration and mod.io. Attach its report to an issue.
+- **Game content missing after a DRG update** (new cosmetics, DLC items): the mod integration was built for the previous game version. Open Karl, or start the game with Karl's **Play** button: Karl rebuilds it by itself. If Karl is open while Steam updates the game, it rebuilds within seconds.
 - **Logs:** Karl's log is `~/.cache/karl/karl.log` (Windows: `C:\Users\<you>\.cache\karl\karl.log`), the game's is `FSD\Saved\Logs\FSD.log`.
 
 ## Keyboard shortcuts

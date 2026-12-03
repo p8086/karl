@@ -37,6 +37,7 @@ class Config:
     compact_links: bool = False
     compact_list: bool = False
     ui_scale: float = 1.0
+    theme: str = "dark"
     crash_watch: bool = True
     show_whats_new: bool = True
     last_launch: float = 0.0

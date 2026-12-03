@@ -1320,5 +1320,27 @@ class GameLogTests(unittest.TestCase):
         self.assertEqual(gamelog.read_lines(logs / "manca.log"), [])
         self.assertEqual(gamelog.stamp(logs / "manca.log"), ())
 
+
+class ThemeTests(unittest.TestCase):
+    def test_saved_mode(self):
+        import importlib
+        from karl import theme
+        self.addCleanup(importlib.reload, theme)
+        saved = Config.load()
+        self.addCleanup(saved.save)
+        self.assertEqual(Config().theme, "dark")
+        for mode in ("light", "dark"):
+            cfg = Config.load()
+            cfg.theme = mode
+            cfg.save()
+            importlib.reload(theme)
+            self.assertEqual(theme.MODE, mode)
+            self.assertEqual(theme.BG, theme.PALETTES[mode]["BG"])
+            self.assertEqual(theme.FG, theme.PALETTES[mode]["FG"])
+        cfg.theme = "viola"
+        cfg.save()
+        self.assertEqual(theme.saved_mode(), "dark")
+        self.assertEqual(set(theme.PALETTES["dark"]), set(theme.PALETTES["light"]))
+
 if __name__ == "__main__":
     unittest.main()

@@ -36,6 +36,12 @@ from .troubleshoot import CrashDialog
 
 
 class App(tk.Tk):
+    WATCH_MS = 15000
+    _watching = False
+    _watch_seen = None
+    _watch_tried = None
+    _watch_warned = None
+
     def __init__(self):
         super().__init__(className="Karl")
         self.title(f"{APP_TITLE} {VERSION}")
@@ -73,6 +79,7 @@ class App(tk.Tk):
         self.after(800, self.check_foreign_loader)
         self.after(1500, self.check_modio_subscriptions)
         self.after(2500, self.check_integration)
+        self.after(self.WATCH_MS, self.watch_integration)
         self.after(3000, self.auto_check_updates)
         self.after(4000, self.startup_karl_check)
         self.after(5000, self.check_game_update)
@@ -94,9 +101,46 @@ class App(tk.Tk):
         except Exception:
             return
         if outdated and not game.is_running():
+            self._watch_tried = self.lib.game_stamp()
             self.install_integration_now()
         elif err and force:
             self.set_status(tr("integ.failed", error=err))
+
+    def watch_integration(self):
+        try:
+            self.after(self.WATCH_MS, self.watch_integration)
+        except tk.TclError:
+            return
+        if self.busy or self._watching:
+            return
+        self._watching = True
+        lib = self.lib
+
+        def look():
+            stamp = lib.game_stamp()
+            outdated = bool(stamp) and lib.integration_outdated()
+            return stamp, outdated, outdated and game.is_running()
+
+        def done(found):
+            self._watching = False
+            stamp, outdated, running = found
+            stable = stamp == self._watch_seen
+            self._watch_seen = stamp
+            if not outdated or not stable or self.busy:
+                return
+            if running:
+                if self._watch_warned != stamp:
+                    self._watch_warned = stamp
+                    self.set_status(tr("integ.stale_running"), "error")
+                    self.tray.notify(APP_TITLE, tr("integ.stale_running"))
+            elif self._watch_tried != stamp:
+                self._watch_tried = stamp
+                self.install_integration_now()
+
+        def failed(_err):
+            self._watching = False
+
+        self.submit(look, done, failed)
 
     def install_integration_now(self):
         if self.busy:

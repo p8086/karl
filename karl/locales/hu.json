@@ -470,5 +470,10 @@
   "gamelog.nothing": "Ezzel a szűrővel nincs megjeleníthető sor.",
   "bar.mods": "Modok: {on}/{total}",
   "console.tab_versions": "Verziók",
-  "console.versions_hint": "Kattints egy modra a listában a verziói megtekintéséhez."
+  "console.versions_hint": "Kattints egy modra a listában a verziói megtekintéséhez.",
+  "settings.theme": "Téma",
+  "settings.theme_dark": "Sötét",
+  "settings.theme_light": "Világos",
+  "theme.restart": "Az új téma Karl újraindításakor lép életbe. Újraindítod most?",
+  "integ.stale_running": "A DRG frissült, de a régi modintegrációval fut: hiányozhat némi játéktartalom. Zárd be a játékot, és Karl magától újraépíti."
 }

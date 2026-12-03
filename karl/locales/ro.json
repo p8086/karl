@@ -470,5 +470,10 @@
   "gamelog.nothing": "Nimic de afișat cu acest filtru.",
   "bar.mods": "Moduri: {on}/{total}",
   "console.tab_versions": "Versiuni",
-  "console.versions_hint": "Dă clic pe un mod din listă pentru a-i vedea versiunile."
+  "console.versions_hint": "Dă clic pe un mod din listă pentru a-i vedea versiunile.",
+  "settings.theme": "Temă",
+  "settings.theme_dark": "Întunecată",
+  "settings.theme_light": "Luminoasă",
+  "theme.restart": "Noua temă se aplică la repornirea lui Karl. Repornești acum?",
+  "integ.stale_running": "DRG a fost actualizat, dar rulează cu vechea integrare a modurilor: poate lipsi conținut din joc. Închide jocul și Karl o reconstruiește singur."
 }
