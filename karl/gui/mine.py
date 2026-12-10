@@ -1114,20 +1114,23 @@ class MineTab(tk.Frame):
     def _add_many(self, items: list[str]):
         app = self.app
         added, failed = [], []
-        for n, item in enumerate(items, 1):
-            is_file = not item.lower().startswith(("http://", "https://"))
-            label = Path(item).name if is_file else item.rsplit("/", 1)[-1]
-            app.log(tr("mine.adding_one", i=n, n=len(items), name=label))
-            try:
-                if is_file:
-                    e = self.lib.add_local_file(item)
-                else:
-                    e = self.lib.add(item, progress=app.on_progress, log=lambda s: None)
-            except Exception as err:
-                failed.append((item, str(err)))
-                continue
-            added.append(e.name)
-            app.post(self.refresh)
+        with self.lib.batch():
+            for n, item in enumerate(items, 1):
+                is_file = not item.lower().startswith(("http://", "https://"))
+                label = Path(item).name if is_file else item.rsplit("/", 1)[-1]
+                app.log(tr("mine.adding_one", i=n, n=len(items), name=label))
+                try:
+                    if is_file:
+                        e = self.lib.add_local_file(item)
+                    else:
+                        e = self.lib.add(item, progress=app.on_progress, log=lambda s: None)
+                except Exception as err:
+                    failed.append((item, str(err)))
+                    continue
+                added.append(e.name)
+                app.post(self.refresh)
+            if len(items) > 1:
+                app.log(tr("integ.installing"))
         added_ids = [self.lib.mods[i].mod_id for i in list(self.lib.mods)
                      if self.lib.mods[i].name in added]
         missing = self.lib.missing_dependencies()
@@ -1170,9 +1173,10 @@ class MineTab(tk.Frame):
             return
 
         def work():
-            for i in ids:
-                self.lib.remove(i, log=self.app.log)
-                self.wanted.pop(i, None)
+            with self.lib.batch():
+                for i in ids:
+                    self.lib.remove(i, log=self.app.log)
+                    self.wanted.pop(i, None)
         self.app.run(tr("mine.removing"), work)
 
     def update_mods(self):

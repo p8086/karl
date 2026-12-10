@@ -37,6 +37,9 @@ from .troubleshoot import CrashDialog
 
 class App(tk.Tk):
     WATCH_MS = 15000
+    CONSOLE_HIDE_BELOW = 800
+    CONSOLE_SHOW_FROM = 840
+    _console_forced = False
     _watching = False
     _watch_seen = None
     _watch_tried = None
@@ -62,6 +65,7 @@ class App(tk.Tk):
         self._build()
         self.after(50, self._poll)
         self.protocol("WM_DELETE_WINDOW", self.on_close)
+        self.bind("<Configure>", self.fit_console, add="+")
         self._bind_shortcuts()
         for cls in ("TEntry", "Entry"):
             try:
@@ -429,9 +433,26 @@ class App(tk.Tk):
 
     def toggle_console(self):
         shown = not self.console.visible
+        self._console_forced = shown
         self.config_.view = dict(self.config_.view, console=shown)
         self.config_.save()
         self.show_console(shown)
+
+    def fit_console(self, event=None):
+        if event is not None and getattr(event, "widget", self) is not self:
+            return
+        if self._console_forced or not self.config_.view.get("console", True):
+            return
+        try:
+            height = int(self.winfo_height())
+        except (tk.TclError, AttributeError, TypeError, ValueError):
+            return
+        if height <= 1:
+            return
+        if self.console.visible and height < px(self.CONSOLE_HIDE_BELOW):
+            self.show_console(False)
+        elif not self.console.visible and height >= px(self.CONSOLE_SHOW_FROM):
+            self.show_console(True)
 
     def client(self, token: Optional[str] = None) -> ModioClient:
         return ModioClient(token or self.config_.token)

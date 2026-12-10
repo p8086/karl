@@ -6,6 +6,7 @@ import shutil
 import struct
 import time
 import zipfile
+from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +27,9 @@ from .updates import UpdatesMixin
 
 
 class Library(FoldersMixin, UpdatesMixin, GameFilesMixin):
+    _batch_depth = 0
+    _batch_dirty = False
+
     def __init__(self, config: Config, client_factory: Callable[[str], ModioClient] = ModioClient):
         self.config = config
         self.client_factory = client_factory
@@ -50,11 +54,28 @@ class Library(FoldersMixin, UpdatesMixin, GameFilesMixin):
         self._sync_folders()
         self._save_folders()
         self._save_list()
+        if self._batch_depth:
+            self._batch_dirty = True
+            return
+        self._sync_now()
+
+    def _sync_now(self) -> None:
         try:
             self.integration_error = ""
             self.sync_integration()
         except Exception as err:
             self.integration_error = str(err)
+
+    @contextmanager
+    def batch(self):
+        self._batch_depth += 1
+        try:
+            yield self
+        finally:
+            self._batch_depth -= 1
+            if not self._batch_depth and self._batch_dirty:
+                self._batch_dirty = False
+                self._sync_now()
 
     def _save_list(self) -> None:
         paths.write_json(paths.LIBRARY_FILE, [asdict(m) for m in self.mods.values()])

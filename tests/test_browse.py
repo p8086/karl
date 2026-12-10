@@ -2257,10 +2257,35 @@ class ConsoleGuiTests(GuiBase):
         self.assertIn("non visibile", con.text.buf)
         self.assertEqual(Config.load().view.get("console_tab"), "log")
 
+        height = [900]
+        app.winfo_height = lambda: height[0]
+        app.fit_console()
+        self.assertTrue(con.visible)
+        height[0] = 700
+        app.fit_console()
+        self.assertFalse(con.visible)
+        self.assertTrue(Config.load().view.get("console", True))
+        height[0] = 820
+        app.fit_console()
+        self.assertFalse(con.visible)
+        height[0] = 900
+        app.fit_console()
+        self.assertTrue(con.visible)
+        height[0] = 700
+        app.fit_console()
+        self.assertFalse(con.visible)
+        app.toggle_console()
+        self.assertTrue(con.visible)
+        app.fit_console()
+        self.assertTrue(con.visible)
+
         app.toggle_console()
         self.assertFalse(con.visible)
         self.assertFalse(con.packed)
         self.assertFalse(Config.load().view.get("console"))
+        height[0] = 900
+        app.fit_console()
+        self.assertFalse(con.visible)
         app.toggle_console()
         self.assertTrue(con.packed)
 

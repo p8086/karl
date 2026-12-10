@@ -278,5 +278,36 @@ class GameProcessTests(unittest.TestCase):
         self.assertFalse(game.is_running())
 
 
+
+class BatchTests(IntegrationTests):
+    @unittest.skipIf(sys.platform == "win32", "strumento finto solo POSIX")
+    def test_batch_builds_once(self):
+        lib = Library(Config(paks_dir=str(self.paks)))
+        builds = []
+        real = merge.build
+        self.addCleanup(setattr, merge, "build", real)
+        merge.build = lambda *a, **k: builds.append(1) or real(*a, **k)
+        self.add(lib, "uno")
+        self.assertEqual(len(builds), 1)
+        with lib.batch():
+            self.add(lib, "due")
+            with lib.batch():
+                self.add(lib, "tre")
+            self.add(lib, "quattro")
+            self.assertEqual(len(builds), 1)
+            self.assertTrue(lib.integration_outdated())
+        self.assertEqual(len(builds), 2)
+        self.assertEqual(sorted(self.built()["mods"]), ["due", "quattro", "tre", "uno"])
+        self.assertFalse(lib.integration_outdated())
+        with lib.batch():
+            pass
+        self.assertEqual(len(builds), 2)
+        with self.assertRaises(ValueError):
+            with lib.batch():
+                self.add(lib, "cinque")
+                raise ValueError("interrotto")
+        self.assertEqual(len(builds), 3)
+        self.assertIn("cinque", self.built()["mods"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -187,6 +187,10 @@ class GameFilesMixin:
                       if d.is_dir() and any(d.rglob("*.pak")))
 
     def adopt_local_mods(self, log: Callable[[str], None] = lambda s: None) -> list[str]:
+        with self.batch():
+            return self._adopt_local_mods(log)
+
+    def _adopt_local_mods(self, log) -> list[str]:
         fsd = self.mods_dir().parent
         backup = fsd / self.LOCAL_BACKUP
         names = []

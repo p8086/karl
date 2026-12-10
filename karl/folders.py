@@ -168,6 +168,10 @@ class FoldersMixin:
 
     def import_folder(self, code: str, progress: Optional[Callable[[int, int], None]] = None,
                       log: Callable[[str], None] = lambda s: None) -> tuple[str, list[str]]:
+        with self.batch():
+            return self._import_folder(code, progress, log)
+
+    def _import_folder(self, code: str, progress, log) -> tuple[str, list[str]]:
         data = self.parse_share_code(code)
         name = self.create_folder(self.unique_folder_name(data["name"]))
         self.switch_folder(name)
@@ -244,6 +248,10 @@ class FoldersMixin:
 
     def import_profile(self, path: Path, progress: Optional[Callable[[int, int], None]] = None,
                        log: Callable[[str], None] = lambda s: None) -> list[str]:
+        with self.batch():
+            return self._import_profile(path, progress, log)
+
+    def _import_profile(self, path: Path, progress, log) -> list[str]:
         data = self.read_profile(path)
         self._sync_folders()
         before = {n: dict(f) for n, f in self.folders.items()}

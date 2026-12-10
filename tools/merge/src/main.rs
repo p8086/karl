@@ -19,7 +19,7 @@ use unreal_asset::{
     flags::EObjectFlags,
     kismet::{
         EExprToken, ExByteConst, ExCallMath, ExLet, ExLetBool, ExLetObj, ExLocalOutVariable,
-        ExEndOfScript, ExLocalVariable, ExNothing, ExReturn, ExRotationConst, ExSelf, ExSoftObjectConst, ExStringConst, ExTrue,
+        ExEndOfScript, ExJump, ExLocalVariable, ExNothing, ExReturn, ExRotationConst, ExSelf, ExSoftObjectConst, ExStringConst, ExTrue,
         ExVectorConst, FieldPath, KismetPropertyPointer,
     },
     kismet::{ExFalse, KismetExpression},
@@ -48,6 +48,9 @@ const SERVER_LIST_ENTRY_PATH: &str = "FSD/Content/UI/Menu_ServerList/ITM_ServerL
 const AR_PATH: &str = "FSD/AssetRegistry.bin";
 const MINT_BPL_PATH: &str = "FSD/Content/_mint/BPL_MINT";
 const SPAWN_MODS_PATH: &str = "FSD/Content/_AssemblyStorm/ModIntegration/MI_SpawnMods";
+const SPAWN_LOOP_HEAD: u32 = 111;
+const SPAWN_AFTER_QUERY: u32 = 362;
+const SPAWN_QUERY_SIZE: usize = 85;
 
 #[derive(Deserialize)]
 struct Job {
@@ -186,6 +189,7 @@ fn run(job_path: &Path) -> Res<()> {
             .bulk(Cursor::new(uexp))
             .build()?;
         keep_session(&mut asset)?;
+        query_inits_once(&mut asset)?;
         bundle.write_asset(asset, SPAWN_MODS_PATH)?;
     }
     if let (Some(uasset), Some(uexp)) = (bpl_uasset, bpl_uexp) {
@@ -360,6 +364,49 @@ fn keep_session<R: Read + Seek>(asset: &mut Asset<R>) -> Res<()> {
             ExEndOfScript { token: EExprToken::ExEndOfScript }.into(),
         ]);
     }
+    Ok(())
+}
+
+fn spawn_mods_code<R: Read + Seek>(asset: &mut Asset<R>) -> Option<&mut Vec<KismetExpression>> {
+    let index = function_export(asset, "SpawnMods")?;
+    match asset.asset_data.exports.get_mut(index) {
+        Some(unreal_asset::exports::Export::FunctionExport(func)) => {
+            func.struct_export.script_bytecode.as_mut()
+        }
+        _ => None,
+    }
+}
+
+fn init_queries(code: &[KismetExpression]) -> Vec<usize> {
+    let is_query = |ex: &KismetExpression| {
+        matches!(ex, KismetExpression::ExLet(l)
+            if matches!(&*l.expression, KismetExpression::ExLocalVirtualFunction(f)
+                if f.virtual_function_name.get_content(|n| n == "GetInitActors")))
+    };
+    (0..code.len()).filter(|&i| is_query(&code[i])).collect()
+}
+
+fn query_inits_once<R: Read + Seek>(asset: &mut Asset<R>) -> Res<()> {
+    let code = spawn_mods_code(asset).ok_or("funzione SpawnMods non trovata")?;
+    let queries = init_queries(code);
+    if queries.len() != 2 {
+        return Err("SpawnMods: attese due richieste GetInitActors".into());
+    }
+    let body = queries[1];
+    let back_edge = code
+        .iter()
+        .rposition(|ex| matches!(ex, KismetExpression::ExJump(j) if j.code_offset == SPAWN_LOOP_HEAD))
+        .ok_or("SpawnMods: salto all'inizio del ciclo non trovato")?;
+    code[back_edge] = ExJump {
+        token: EExprToken::ExJump,
+        code_offset: SPAWN_AFTER_QUERY,
+    }
+    .into();
+    code.splice(
+        body..=body,
+        std::iter::repeat_with(|| ExNothing { token: EExprToken::ExNothing }.into())
+            .take(SPAWN_QUERY_SIZE),
+    );
     Ok(())
 }
 
@@ -1045,4 +1092,58 @@ fn patch_server_list_entry<C: Seek + Read>(asset: &mut Asset<C>) -> Res<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const UASSET: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/integration/FSD/Content/_AssemblyStorm/ModIntegration/MI_SpawnMods.uasset"
+    ));
+    const UEXP: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/integration/FSD/Content/_AssemblyStorm/ModIntegration/MI_SpawnMods.uexp"
+    ));
+
+    fn read(uasset: &[u8], uexp: &[u8]) -> Asset<Cursor<Vec<u8>>> {
+        AssetBuilder::new(Cursor::new(uasset.to_vec()), EngineVersion::VER_UE4_27)
+            .bulk(Cursor::new(uexp.to_vec()))
+            .build()
+            .unwrap()
+    }
+
+    fn bytecode_size(asset: &Asset<Cursor<Vec<u8>>>) -> i32 {
+        let index = function_export(asset, "SpawnMods").unwrap();
+        match &asset.asset_data.exports[index] {
+            unreal_asset::exports::Export::FunctionExport(func) => {
+                func.struct_export.script_bytecode_size
+            }
+            _ => panic!("SpawnMods"),
+        }
+    }
+
+    #[test]
+    fn spawn_mods_queries_inits_once() {
+        let mut asset = read(UASSET, UEXP);
+        let before = bytecode_size(&asset);
+        assert!(function_export(&asset, "CheckServerConfig").is_some());
+        keep_session(&mut asset).unwrap();
+        query_inits_once(&mut asset).unwrap();
+
+        let (mut uasset, mut uexp) = (Cursor::new(vec![]), Cursor::new(vec![]));
+        asset.write_data(&mut uasset, Some(&mut uexp)).unwrap();
+        let mut again = read(uasset.get_ref(), uexp.get_ref());
+
+        assert_eq!(bytecode_size(&again), before);
+        let code = spawn_mods_code(&mut again).unwrap();
+        assert_eq!(init_queries(code).len(), 1);
+        assert!(code.iter().any(
+            |ex| matches!(ex, KismetExpression::ExJump(j) if j.code_offset == SPAWN_AFTER_QUERY)
+        ));
+        assert!(!code.iter().any(
+            |ex| matches!(ex, KismetExpression::ExJump(j) if j.code_offset == SPAWN_LOOP_HEAD)
+        ));
+    }
 }
